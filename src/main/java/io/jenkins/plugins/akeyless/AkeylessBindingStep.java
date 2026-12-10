@@ -108,15 +108,21 @@ public class AkeylessBindingStep extends Step {
             TaskListener listener = getContext().get(TaskListener.class);
             EnvVars envVars = getContext().get(EnvVars.class);
 
-            Map<String, String> overrides = AkeylessAccessor.retrieveSecrets(
-                    run,
-                    listener.getLogger(),
-                    envVars,
-                    akeylessAccessor,
-                    step.getConfiguration(),
-                    step.getAkeylessSecrets(),
-                    step.getAkeylessPKIIssuers(),
-                    step.getAkeylessSSHIssuers());
+            Map<String, String> overrides;
+            try {
+                overrides = AkeylessAccessor.retrieveSecrets(
+                        run,
+                        listener.getLogger(),
+                        envVars,
+                        akeylessAccessor,
+                        step.getConfiguration(),
+                        step.getAkeylessSecrets(),
+                        step.getAkeylessPKIIssuers(),
+                        step.getAkeylessSSHIssuers());
+            } catch (AkeylessPluginException e) {
+                // Plain "ERROR: <message>" in the build log instead of a stack trace.
+                throw e.toAbortException();
+            }
 
             List<String> secretValues = new ArrayList<>();
             secretValues.addAll(overrides.values());

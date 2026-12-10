@@ -84,9 +84,54 @@ class AkeylessAccessorFillObjectValuesTest {
         };
 
         Map<String, String> env = new HashMap<>();
-        assertThrows(
-                IllegalArgumentException.class,
+        AkeylessPluginException e = assertThrows(
+                AkeylessPluginException.class,
                 () -> AkeylessAccessor.fillObjectValues(
                         logger(), new EnvVars(), fake, "tkn", Collections.singletonList(secret), env));
+
+        assertThat(e.getMessage().contains("Key 'password' was not found in secret /s/missing"), is(true));
+        assertThat(e.getMessage().contains("available keys: ["), is(true));
+        // only key names are listed, never values
+        assertThat(e.getMessage().contains("admin"), is(false));
+    }
+
+    @Test
+    void emptyKeyNameGivesClearMessageInsteadOfNull() {
+        String path = "/s/dynamic";
+        // Jenkins stores an empty "Key Name" field as null
+        AkeylessSecretValue value = new AkeylessSecretValue("");
+        AkeylessSecret secret = new AkeylessSecret(path, Collections.singletonList(value));
+
+        AkeylessAccessor fake = new AkeylessAccessor(null, null) {
+            @Override
+            public Map<String, Object> getSecret(String token, AkeylessSecretBase akeylessSecret) {
+                LinkedTreeMap<String, Object> inner = new LinkedTreeMap<>();
+                inner.put("username", "admin");
+                inner.put("password", "s3cr3t");
+                Map<String, Object> values = new HashMap<>();
+                values.put(path, inner);
+                return values;
+            }
+        };
+
+        AkeylessPluginException e = assertThrows(
+                AkeylessPluginException.class,
+                () -> AkeylessAccessor.fillObjectValues(
+                        logger(), new EnvVars(), fake, "tkn", Collections.singletonList(secret), new HashMap<>()));
+
+        assertThat(e.getMessage().startsWith("The Key Name for secret /s/dynamic is empty"), is(true));
+        assertThat(e.getMessage().contains("null"), is(false));
+        assertThat(e.getMessage().contains("password"), is(true));
+        assertThat(e.getMessage().contains("s3cr3t"), is(false));
+    }
+
+    @Test
+    void abortExceptionCarriesOnlyTheMessage() {
+        AkeylessPluginException e = new AkeylessPluginException("not found", new RuntimeException("boom"));
+        hudson.AbortException abort = e.toAbortException();
+
+        assertThat(abort.getMessage(), is("not found"));
+        // no cause chain, so nothing extra is printed by Jenkins
+        assertThat(abort.getCause() == null, is(true));
     }
 }

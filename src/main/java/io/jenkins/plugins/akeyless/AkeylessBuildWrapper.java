@@ -81,8 +81,13 @@ public class AkeylessBuildWrapper extends SimpleBuildWrapper {
             EnvVars initialEnvironment)
             throws IOException, InterruptedException {
         logger = listener.getLogger();
-        buildConfiguration(build);
-        retrieveSecretsAndSetToEnvironments(context, build, initialEnvironment);
+        try {
+            buildConfiguration(build);
+            retrieveSecretsAndSetToEnvironments(context, build, initialEnvironment);
+        } catch (AkeylessPluginException e) {
+            // Plain "ERROR: <message>" in the build log instead of a stack trace.
+            throw e.toAbortException();
+        }
     }
 
     private void retrieveSecretsAndSetToEnvironments(Context context, Run<?, ?> build, EnvVars envVars) {

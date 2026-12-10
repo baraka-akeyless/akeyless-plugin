@@ -136,8 +136,7 @@ public class AkeylessAccessor implements Serializable {
                 String key = value.getSecretKey();
                 Object secret = innerValues.get(key);
                 if (secret == null && value.getIsRequired()) {
-                    throw new IllegalArgumentException("Required secret " + key + " at " + path
-                            + " is either null or empty. Please check the Secret name and type in Akeyless.");
+                    throw new AkeylessPluginException(missingValueMessage(path, key, innerValues));
                 }
                 if (secret != null) {
                     secrets.put(value.getEnvVar(), secret.toString());
@@ -145,6 +144,26 @@ public class AkeylessAccessor implements Serializable {
             }
             logger.printf("Retrieving secret: %s -- SUCCESS.%n", path);
         }
+    }
+
+    /**
+     * Builds a user-facing message for a required value that could not be resolved. Only key names are listed,
+     * never secret values.
+     */
+    static String missingValueMessage(String path, String key, Map<String, Object> availableValues) {
+        if (key == null) {
+            return "The Key Name for secret " + path + " is empty. Set it to a field of the secret"
+                    + availableKeysHint(availableValues) + ", or to 'data' to fetch the full value.";
+        }
+        return "Key '" + key + "' was not found in secret " + path + availableKeysHint(availableValues)
+                + ". Check the Key Name and the secret type in Akeyless.";
+    }
+
+    private static String availableKeysHint(Map<String, Object> availableValues) {
+        if (availableValues == null || availableValues.isEmpty()) {
+            return "";
+        }
+        return " (available keys: " + new TreeSet<>(availableValues.keySet()) + ")";
     }
 
     private static Map<String, Object> fillDataValues(LinkedTreeMap innerValues, Map<String, Object> values) {
